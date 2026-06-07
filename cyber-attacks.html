@@ -1,0 +1,1508 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CyberThreat Simulator</title>
+<link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Rajdhani:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #060a10;
+    --bg2: #0b1220;
+    --bg3: #0f1a2e;
+    --panel: #111c30;
+    --border: #1e3a5f;
+    --accent: #00d4ff;
+    --accent2: #ff4444;
+    --accent3: #00ff88;
+    --accent4: #ffaa00;
+    --text: #c8d8e8;
+    --muted: #5a7a9a;
+    --danger: #ff3333;
+    --warn: #ff8800;
+    --mono: 'Share Tech Mono', monospace;
+    --head: 'Rajdhani', sans-serif;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--head);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* Grid background */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(0,212,255,0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(0,212,255,0.03) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  header {
+    position: relative;
+    z-index: 10;
+    padding: 2rem 2rem 1rem;
+    border-bottom: 1px solid var(--border);
+    background: linear-gradient(180deg, rgba(0,212,255,0.05) 0%, transparent 100%);
+  }
+  .logo {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 0.5rem;
+  }
+  .logo-icon {
+    width: 42px; height: 42px;
+    border: 2px solid var(--accent);
+    border-radius: 8px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 20px;
+    animation: pulse-border 2s ease-in-out infinite;
+  }
+  @keyframes pulse-border {
+    0%,100% { box-shadow: 0 0 0 0 rgba(0,212,255,0.4); }
+    50% { box-shadow: 0 0 0 8px rgba(0,212,255,0); }
+  }
+  h1 {
+    font-family: var(--head);
+    font-size: 2rem;
+    font-weight: 700;
+    letter-spacing: 3px;
+    text-transform: uppercase;
+    color: var(--accent);
+    text-shadow: 0 0 20px rgba(0,212,255,0.5);
+  }
+  .subtitle {
+    font-family: var(--mono);
+    font-size: 0.75rem;
+    color: var(--muted);
+    letter-spacing: 2px;
+  }
+
+  .status-bar {
+    display: flex;
+    gap: 1.5rem;
+    margin-top: 1rem;
+    font-family: var(--mono);
+    font-size: 0.7rem;
+    color: var(--muted);
+  }
+  .status-dot {
+    display: inline-block;
+    width: 6px; height: 6px;
+    border-radius: 50%;
+    background: var(--accent3);
+    margin-right: 6px;
+    animation: blink 1.5s ease-in-out infinite;
+  }
+  @keyframes blink { 0%,100%{opacity:1} 50%{opacity:0.3} }
+
+  /* Attack grid */
+  .attacks-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
+    gap: 1.5rem;
+    padding: 2rem;
+    position: relative;
+    z-index: 1;
+  }
+
+  .attack-card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    overflow: hidden;
+    position: relative;
+    transition: border-color 0.3s, transform 0.2s;
+    cursor: pointer;
+  }
+  .attack-card:hover { border-color: var(--accent); transform: translateY(-2px); }
+  .attack-card.active { border-color: var(--accent2); }
+
+  .card-header {
+    padding: 1rem 1.25rem;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    border-bottom: 1px solid var(--border);
+    background: rgba(0,0,0,0.3);
+  }
+  .threat-icon {
+    font-size: 1.5rem;
+    width: 40px; height: 40px;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .card-title {
+    font-family: var(--head);
+    font-size: 1rem;
+    font-weight: 700;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    color: #fff;
+  }
+  .card-tag {
+    margin-left: auto;
+    font-family: var(--mono);
+    font-size: 0.65rem;
+    padding: 2px 8px;
+    border-radius: 3px;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+  }
+  .tag-critical { background: rgba(255,51,51,0.15); color: var(--danger); border: 1px solid rgba(255,51,51,0.3); }
+  .tag-high { background: rgba(255,136,0,0.15); color: var(--warn); border: 1px solid rgba(255,136,0,0.3); }
+  .tag-severe { background: rgba(180,0,255,0.15); color: #cc55ff; border: 1px solid rgba(180,0,255,0.3); }
+
+  /* Animation canvas */
+  .anim-canvas {
+    width: 100%;
+    height: 200px;
+    position: relative;
+    overflow: hidden;
+    background: var(--bg2);
+  }
+
+  .card-desc {
+    padding: 0.85rem 1.25rem;
+    font-family: var(--mono);
+    font-size: 0.7rem;
+    color: var(--muted);
+    line-height: 1.6;
+  }
+
+  .card-footer {
+    padding: 0.75rem 1.25rem;
+    border-top: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .launch-btn {
+    font-family: var(--mono);
+    font-size: 0.7rem;
+    padding: 6px 16px;
+    background: transparent;
+    border: 1px solid var(--accent);
+    color: var(--accent);
+    border-radius: 4px;
+    cursor: pointer;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    transition: all 0.2s;
+  }
+  .launch-btn:hover { background: rgba(0,212,255,0.1); box-shadow: 0 0 10px rgba(0,212,255,0.2); }
+  .launch-btn.danger { border-color: var(--accent2); color: var(--accent2); }
+  .launch-btn.danger:hover { background: rgba(255,68,68,0.1); box-shadow: 0 0 10px rgba(255,68,68,0.2); }
+
+  .threat-level {
+    font-family: var(--mono);
+    font-size: 0.65rem;
+    color: var(--muted);
+  }
+  .threat-level span { color: var(--accent3); font-weight: bold; }
+
+  /* ===== ANIMATION ELEMENTS ===== */
+
+  /* 1. MALWARE */
+  .malware-container { position: relative; width: 100%; height: 100%; }
+  .virus-cell {
+    position: absolute;
+    width: 14px; height: 14px;
+    border-radius: 50%;
+    background: radial-gradient(circle, #ff6600, #cc2200);
+    box-shadow: 0 0 6px #ff4400;
+  }
+  .virus-spike {
+    position: absolute;
+    width: 4px; height: 4px;
+    background: #ff8800;
+    border-radius: 50%;
+  }
+  .file-node {
+    position: absolute;
+    width: 28px; height: 34px;
+    background: var(--panel);
+    border: 1px solid #334;
+    border-radius: 3px;
+    display: flex; align-items: center; justify-content: center;
+    font-family: var(--mono);
+    font-size: 8px;
+    color: #446;
+    transition: border-color 0.3s, background 0.3s;
+  }
+  .file-node.infected { border-color: #ff4400; background: rgba(255,68,0,0.15); color: #ff6600; }
+  .ransom-overlay {
+    position: absolute;
+    inset: 0;
+    background: rgba(200,0,0,0.05);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    opacity: 0;
+    transition: opacity 0.5s;
+    font-family: var(--mono);
+  }
+  .ransom-overlay.show { opacity: 1; }
+  .ransom-text {
+    font-size: 0.7rem;
+    color: var(--danger);
+    text-align: center;
+    line-height: 1.6;
+    text-shadow: 0 0 10px rgba(255,0,0,0.5);
+  }
+  .padlock {
+    font-size: 1.8rem;
+    margin-bottom: 6px;
+    animation: shake 0.5s ease-in-out infinite alternate;
+  }
+  @keyframes shake { 0%{transform:rotate(-5deg)} 100%{transform:rotate(5deg)} }
+  .btc-demand {
+    font-size: 0.9rem;
+    color: #ffaa00;
+    font-weight: bold;
+    margin-top: 4px;
+    animation: flash 1s ease-in-out infinite;
+  }
+  @keyframes flash { 0%,100%{opacity:1} 50%{opacity:0.5} }
+
+  /* 2. PHISHING */
+  .phish-bg { display: flex; flex-direction: column; width: 100%; height: 100%; padding: 8px; gap: 6px; }
+  .fake-browser {
+    background: #1a1a2e;
+    border: 1px solid #333;
+    border-radius: 6px;
+    overflow: hidden;
+    flex: 1;
+  }
+  .browser-bar {
+    background: #252540;
+    padding: 4px 8px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-family: var(--mono);
+    font-size: 8px;
+  }
+  .browser-dots { display: flex; gap: 3px; }
+  .bd { width: 6px; height: 6px; border-radius: 50%; }
+  .bd1 { background: #ff5f57; }
+  .bd2 { background: #febc2e; }
+  .bd3 { background: #28c840; }
+  .url-bar {
+    flex: 1;
+    background: #1a1a2e;
+    border: 1px solid #444;
+    border-radius: 3px;
+    padding: 2px 6px;
+    color: #88aacc;
+    position: relative;
+  }
+  .url-bar.danger-url { border-color: #ff4444; color: #ff8888; }
+  .browser-content {
+    padding: 8px;
+    font-family: var(--mono);
+    font-size: 7px;
+  }
+  .fake-login {
+    background: #0d1117;
+    border: 1px solid #30363d;
+    border-radius: 6px;
+    padding: 8px;
+    margin-top: 4px;
+  }
+  .fake-logo { color: #00aaff; font-size: 9px; margin-bottom: 4px; font-weight: bold; }
+  .fake-field {
+    width: 100%;
+    background: #161b22;
+    border: 1px solid #30363d;
+    border-radius: 3px;
+    height: 14px;
+    margin: 3px 0;
+    position: relative;
+    overflow: hidden;
+  }
+  .typing-cursor {
+    position: absolute;
+    left: 4px;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 1px;
+    height: 8px;
+    background: #58a6ff;
+  }
+  .typed-text {
+    position: absolute;
+    left: 4px;
+    top: 50%;
+    transform: translateY(-50%);
+    font-size: 7px;
+    color: #ccc;
+    white-space: nowrap;
+    overflow: hidden;
+  }
+  .typed-dots { color: #666; }
+  .send-btn {
+    width: 100%;
+    background: #1f6feb;
+    border-radius: 3px;
+    height: 14px;
+    margin-top: 4px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 7px;
+    color: #fff;
+  }
+  .stolen-popup {
+    position: absolute;
+    bottom: 8px;
+    right: 8px;
+    background: rgba(255,30,30,0.9);
+    border: 1px solid #ff4444;
+    border-radius: 4px;
+    padding: 4px 8px;
+    font-family: var(--mono);
+    font-size: 7px;
+    color: #fff;
+    transform: translateY(40px);
+    transition: transform 0.4s ease;
+    z-index: 10;
+  }
+  .stolen-popup.show { transform: translateY(0); }
+  .data-packet {
+    position: absolute;
+    font-family: var(--mono);
+    font-size: 7px;
+    color: #ff4444;
+    pointer-events: none;
+    white-space: nowrap;
+  }
+
+  /* 3. MitM */
+  .mitm-container { position: relative; width: 100%; height: 100%; }
+  .endpoint {
+    position: absolute;
+    width: 50px; height: 40px;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    font-family: var(--mono);
+    font-size: 7px;
+    color: var(--muted);
+    gap: 2px;
+  }
+  .ep-icon { font-size: 16px; }
+  .attacker-node {
+    position: absolute;
+    width: 54px; height: 44px;
+    background: rgba(180,0,50,0.2);
+    border: 1px solid #cc0033;
+    border-radius: 6px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    font-family: var(--mono);
+    font-size: 7px;
+    color: #ff4466;
+    gap: 2px;
+    box-shadow: 0 0 15px rgba(200,0,50,0.2);
+  }
+  .signal-packet {
+    position: absolute;
+    width: 10px; height: 6px;
+    border-radius: 3px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 5px;
+  }
+  .packet-legit { background: rgba(0,212,255,0.6); color: #fff; }
+  .packet-tampered { background: rgba(255,50,50,0.6); color: #fff; }
+  .wire-line {
+    position: absolute;
+    height: 1px;
+    background: var(--border);
+    transform-origin: left center;
+  }
+  .wire-line.active { background: var(--accent); box-shadow: 0 0 4px var(--accent); }
+  .wire-line.danger { background: var(--danger); box-shadow: 0 0 4px var(--danger); }
+  .intercept-label {
+    position: absolute;
+    font-family: var(--mono);
+    font-size: 8px;
+    color: #ff4466;
+    text-align: center;
+    white-space: nowrap;
+    opacity: 0;
+    transition: opacity 0.3s;
+  }
+  .intercept-label.show { opacity: 1; }
+  .ssl-badge {
+    position: absolute;
+    font-family: var(--mono);
+    font-size: 7px;
+    padding: 2px 6px;
+    border-radius: 3px;
+    border: 1px solid #ff4444;
+    color: #ff6666;
+    background: rgba(255,0,0,0.1);
+    white-space: nowrap;
+  }
+
+  /* 4. DDoS */
+  .ddos-container { position: relative; width: 100%; height: 100%; overflow: hidden; }
+  .server-box {
+    position: absolute;
+    left: 50%; top: 50%;
+    transform: translate(-50%, -50%);
+    width: 70px; height: 60px;
+    background: var(--panel);
+    border: 2px solid var(--border);
+    border-radius: 8px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    font-family: var(--mono);
+    font-size: 7px;
+    gap: 2px;
+    transition: border-color 0.3s, transform 0.1s;
+    z-index: 5;
+  }
+  .server-box.stressed { border-color: #ff8800; box-shadow: 0 0 15px rgba(255,136,0,0.3); }
+  .server-box.down { border-color: #ff0000; box-shadow: 0 0 20px rgba(255,0,0,0.4); transform: translate(-50%,-50%) scale(0.97); }
+  .server-icon { font-size: 22px; }
+  .cpu-bar {
+    width: 50px; height: 4px;
+    background: #223;
+    border-radius: 2px;
+    overflow: hidden;
+    margin-top: 2px;
+  }
+  .cpu-fill {
+    height: 100%;
+    width: 20%;
+    background: var(--accent3);
+    border-radius: 2px;
+    transition: width 0.3s, background 0.3s;
+  }
+  .cpu-fill.high { background: var(--warn); }
+  .cpu-fill.max { background: var(--danger); }
+  .bot-node {
+    position: absolute;
+    width: 24px; height: 18px;
+    background: rgba(255,50,50,0.15);
+    border: 1px solid rgba(255,50,50,0.4);
+    border-radius: 3px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 10px;
+  }
+  .ddos-packet {
+    position: absolute;
+    width: 6px; height: 3px;
+    background: rgba(255, 80, 0, 0.8);
+    border-radius: 2px;
+    pointer-events: none;
+  }
+  .ddos-counter {
+    position: absolute;
+    top: 8px; right: 12px;
+    font-family: var(--mono);
+    font-size: 0.65rem;
+    color: var(--danger);
+    text-align: right;
+  }
+  .req-num { font-size: 1.1rem; font-weight: bold; }
+
+  /* 5. SQL/XSS */
+  .sql-container { padding: 8px; width: 100%; height: 100%; display: flex; flex-direction: column; gap: 6px; }
+  .terminal-window {
+    background: #0a0d12;
+    border: 1px solid #1e3a5f;
+    border-radius: 4px;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  .terminal-header {
+    background: #111c30;
+    padding: 3px 8px;
+    font-family: var(--mono);
+    font-size: 7px;
+    color: var(--muted);
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .terminal-body {
+    flex: 1;
+    padding: 6px 8px;
+    font-family: var(--mono);
+    font-size: 7px;
+    overflow: hidden;
+    position: relative;
+  }
+  .sql-line {
+    margin: 2px 0;
+    white-space: nowrap;
+    overflow: hidden;
+  }
+  .sql-prompt { color: #00d4ff; }
+  .sql-inject { color: #ff6600; }
+  .sql-result { color: #00ff88; }
+  .sql-error { color: #ff3333; }
+  .sql-comment { color: #5a7a9a; }
+  .xss-popup {
+    position: absolute;
+    top: 50%; left: 50%;
+    transform: translate(-50%,-50%) scale(0);
+    background: rgba(255,170,0,0.95);
+    border: 2px solid #ffaa00;
+    border-radius: 6px;
+    padding: 6px 12px;
+    font-family: var(--mono);
+    font-size: 0.65rem;
+    color: #000;
+    text-align: center;
+    font-weight: bold;
+    transition: transform 0.3s ease;
+    z-index: 10;
+    white-space: nowrap;
+  }
+  .xss-popup.show { transform: translate(-50%,-50%) scale(1); }
+  .db-table {
+    background: #0a0d12;
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 4px 6px;
+    font-family: var(--mono);
+    font-size: 6.5px;
+    color: var(--muted);
+    overflow: hidden;
+  }
+  .db-row { display: flex; gap: 8px; padding: 1px 0; }
+  .db-row.header { color: var(--accent); border-bottom: 1px solid var(--border); margin-bottom: 2px; }
+  .db-row.exposed { color: var(--danger); animation: pulse-row 1s ease-in-out infinite; }
+  @keyframes pulse-row { 0%,100%{background:transparent} 50%{background:rgba(255,0,0,0.1)} }
+  .db-cell { min-width: 55px; }
+
+  /* 6. INSIDER */
+  .insider-container { position: relative; width: 100%; height: 100%; overflow: hidden; }
+  .network-map {
+    position: absolute;
+    inset: 0;
+  }
+  .net-node {
+    position: absolute;
+    width: 36px; height: 30px;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    font-family: var(--mono);
+    font-size: 6px;
+    color: var(--muted);
+    gap: 1px;
+    transition: border-color 0.3s, box-shadow 0.3s;
+  }
+  .net-node.access { border-color: #ffaa00; box-shadow: 0 0 8px rgba(255,170,0,0.3); color: #ffaa00; }
+  .net-node.breach { border-color: #ff3333; box-shadow: 0 0 12px rgba(255,51,51,0.4); color: #ff5555; }
+  .insider-figure {
+    position: absolute;
+    font-size: 22px;
+    transition: left 1s ease, top 1s ease;
+    filter: drop-shadow(0 0 6px rgba(255,170,0,0.6));
+  }
+  .insider-figure.rogue { filter: drop-shadow(0 0 8px rgba(255,0,0,0.8)); }
+  .data-exfil {
+    position: absolute;
+    font-family: var(--mono);
+    font-size: 7px;
+    color: #ff4444;
+    white-space: nowrap;
+    pointer-events: none;
+  }
+  .badge-trusted {
+    position: absolute;
+    bottom: 8px; left: 8px;
+    background: rgba(0,212,255,0.1);
+    border: 1px solid var(--accent);
+    border-radius: 3px;
+    padding: 2px 6px;
+    font-family: var(--mono);
+    font-size: 7px;
+    color: var(--accent);
+  }
+  .badge-alert {
+    position: absolute;
+    bottom: 8px; right: 8px;
+    background: rgba(255,51,51,0.1);
+    border: 1px solid var(--danger);
+    border-radius: 3px;
+    padding: 2px 6px;
+    font-family: var(--mono);
+    font-size: 7px;
+    color: var(--danger);
+    opacity: 0;
+    transition: opacity 0.3s;
+  }
+  .badge-alert.show { opacity: 1; }
+
+  /* 7. APT */
+  .apt-container { position: relative; width: 100%; height: 100%; }
+  .timeline-track {
+    position: absolute;
+    left: 16px; right: 16px;
+    top: 50%;
+    height: 2px;
+    background: var(--border);
+    transform: translateY(-50%);
+  }
+  .timeline-progress {
+    height: 100%;
+    width: 0%;
+    background: linear-gradient(90deg, #660033, #cc0066, #ff3399);
+    transition: width 0.5s ease;
+    box-shadow: 0 0 8px rgba(255,0,80,0.5);
+  }
+  .apt-phase {
+    position: absolute;
+    top: 50%;
+    transform: translate(-50%, -50%);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    width: 60px;
+  }
+  .phase-dot {
+    width: 12px; height: 12px;
+    border-radius: 50%;
+    background: var(--border);
+    border: 2px solid var(--border);
+    transition: background 0.3s, border-color 0.3s, box-shadow 0.3s;
+    z-index: 2;
+  }
+  .phase-dot.done { background: #cc0066; border-color: #ff3399; box-shadow: 0 0 8px rgba(255,50,150,0.6); }
+  .phase-dot.active { background: transparent; border-color: #ff3399; animation: phase-pulse 1s ease-in-out infinite; }
+  @keyframes phase-pulse { 0%,100%{box-shadow:0 0 0 0 rgba(255,50,150,0.6)} 50%{box-shadow:0 0 0 6px rgba(255,50,150,0)} }
+  .phase-label {
+    font-family: var(--mono);
+    font-size: 6px;
+    color: var(--muted);
+    text-align: center;
+    white-space: nowrap;
+    line-height: 1.3;
+  }
+  .phase-label.active { color: #ff3399; }
+  .apt-log {
+    position: absolute;
+    bottom: 8px; left: 12px; right: 12px;
+    background: rgba(0,0,0,0.6);
+    border: 1px solid #440033;
+    border-radius: 4px;
+    padding: 4px 8px;
+    font-family: var(--mono);
+    font-size: 7px;
+    color: #cc3366;
+    height: 52px;
+    overflow: hidden;
+  }
+  .apt-log-entry { margin: 1px 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .apt-log-entry.new { color: #ff6699; animation: fadeIn 0.4s ease; }
+  @keyframes fadeIn { from{opacity:0} to{opacity:1} }
+  .apt-years {
+    position: absolute;
+    top: 8px; right: 12px;
+    font-family: var(--mono);
+    font-size: 8px;
+    color: #ff3399;
+  }
+  .apt-years strong { font-size: 1rem; }
+
+  /* Scanlines overlay on all cards */
+  .scan-overlay {
+    position: absolute;
+    inset: 0;
+    background: repeating-linear-gradient(
+      0deg,
+      transparent,
+      transparent 2px,
+      rgba(0,0,0,0.03) 2px,
+      rgba(0,0,0,0.03) 4px
+    );
+    pointer-events: none;
+    z-index: 20;
+  }
+
+  /* Footer */
+  footer {
+    position: relative;
+    z-index: 10;
+    text-align: center;
+    padding: 1.5rem;
+    border-top: 1px solid var(--border);
+    font-family: var(--mono);
+    font-size: 0.65rem;
+    color: var(--muted);
+    letter-spacing: 1px;
+  }
+
+  @keyframes movePacket {
+    0% { opacity: 0; }
+    10% { opacity: 1; }
+    90% { opacity: 1; }
+    100% { opacity: 0; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">
+    <div class="logo-icon">⚠</div>
+    <div>
+      <h1>CyberThreat Simulator</h1>
+      <div class="subtitle">// EDUCATIONAL ATTACK VISUALIZATION PLATFORM v2.4.1</div>
+    </div>
+  </div>
+  <div class="status-bar">
+    <span><span class="status-dot"></span>SYSTEM ONLINE</span>
+    <span><span class="status-dot" style="background:#ff4444"></span>7 THREAT VECTORS LOADED</span>
+    <span><span class="status-dot" style="background:#ffaa00"></span>SIMULATION MODE ACTIVE</span>
+  </div>
+</header>
+
+<div class="attacks-grid">
+
+  <!-- 1. MALWARE -->
+  <div class="attack-card" id="card-malware">
+    <div class="card-header">
+      <div class="threat-icon">🦠</div>
+      <div>
+        <div class="card-title">Malware</div>
+        <div style="font-family:var(--mono);font-size:0.65rem;color:var(--muted)">Virus · Worm · Ransomware · Trojan</div>
+      </div>
+      <div class="card-tag tag-critical">CRITICAL</div>
+    </div>
+    <div class="anim-canvas" id="malware-canvas">
+      <div class="malware-container" id="malware-inner">
+        <div class="ransom-overlay" id="ransom-overlay">
+          <div class="padlock">🔒</div>
+          <div class="ransom-text">YOUR FILES ARE ENCRYPTED<br>ACCESS DENIED</div>
+          <div class="btc-demand">SEND 3.5 BTC TO UNLOCK</div>
+        </div>
+      </div>
+      <div class="scan-overlay"></div>
+    </div>
+    <div class="card-desc">Malicious software infiltrates systems through infected files, email attachments, or compromised networks. Ransomware encrypts victim data and demands payment for decryption keys.</div>
+    <div class="card-footer">
+      <div class="threat-level">RISK LEVEL: <span>CRITICAL</span></div>
+      <button class="launch-btn danger" onclick="launchMalware()">SIMULATE</button>
+    </div>
+  </div>
+
+  <!-- 2. PHISHING -->
+  <div class="attack-card" id="card-phish">
+    <div class="card-header">
+      <div class="threat-icon">🎣</div>
+      <div>
+        <div class="card-title">Phishing & Social Engineering</div>
+        <div style="font-family:var(--mono);font-size:0.65rem;color:var(--muted)">Credential theft · Deception</div>
+      </div>
+      <div class="card-tag tag-high">HIGH</div>
+    </div>
+    <div class="anim-canvas" id="phish-canvas">
+      <div class="phish-bg" id="phish-inner">
+        <div class="fake-browser">
+          <div class="browser-bar">
+            <div class="browser-dots">
+              <div class="bd bd1"></div>
+              <div class="bd bd2"></div>
+              <div class="bd bd3"></div>
+            </div>
+            <div class="url-bar" id="phish-url">https://secure-bank-login.net</div>
+          </div>
+          <div class="browser-content">
+            <div class="fake-login">
+              <div class="fake-logo">🏦 SecureBank™ — Member Login</div>
+              <div style="font-size:6px;color:#555;margin-bottom:4px">Please verify your identity</div>
+              <div class="fake-field" id="field-user">
+                <div class="typed-text" id="typed-user"></div>
+                <div class="typing-cursor" id="cursor-user" style="animation:blink 0.8s step-end infinite;"></div>
+              </div>
+              <div class="fake-field" id="field-pass">
+                <div class="typed-dots" id="typed-pass" style="position:absolute;left:4px;top:50%;transform:translateY(-50%);font-size:7px"></div>
+              </div>
+              <div class="send-btn" id="submit-btn">Sign In →</div>
+            </div>
+          </div>
+        </div>
+        <div class="stolen-popup" id="stolen-popup">💀 CREDENTIALS CAPTURED</div>
+      </div>
+      <div class="scan-overlay"></div>
+    </div>
+    <div class="card-desc">Attackers craft convincing fake websites and emails to trick users into surrendering credentials. Social engineering exploits human psychology rather than technical vulnerabilities.</div>
+    <div class="card-footer">
+      <div class="threat-level">RISK LEVEL: <span>HIGH</span></div>
+      <button class="launch-btn danger" onclick="launchPhishing()">SIMULATE</button>
+    </div>
+  </div>
+
+  <!-- 3. MitM -->
+  <div class="attack-card" id="card-mitm">
+    <div class="card-header">
+      <div class="threat-icon">👁</div>
+      <div>
+        <div class="card-title">Man-in-the-Middle</div>
+        <div style="font-family:var(--mono);font-size:0.65rem;color:var(--muted)">Intercept · Eavesdrop · Tamper</div>
+      </div>
+      <div class="card-tag tag-high">HIGH</div>
+    </div>
+    <div class="anim-canvas" id="mitm-canvas">
+      <div class="mitm-container" id="mitm-inner">
+        <!-- Wires drawn by JS -->
+      </div>
+      <div class="scan-overlay"></div>
+    </div>
+    <div class="card-desc">The attacker secretly positions themselves between two communicating parties, intercepting and potentially modifying data in transit without either party's knowledge.</div>
+    <div class="card-footer">
+      <div class="threat-level">RISK LEVEL: <span>HIGH</span></div>
+      <button class="launch-btn danger" onclick="launchMitM()">SIMULATE</button>
+    </div>
+  </div>
+
+  <!-- 4. DDoS -->
+  <div class="attack-card" id="card-ddos">
+    <div class="card-header">
+      <div class="threat-icon">💥</div>
+      <div>
+        <div class="card-title">DDoS Attack</div>
+        <div style="font-family:var(--mono);font-size:0.65rem;color:var(--muted)">Botnet · Flood · Downtime</div>
+      </div>
+      <div class="card-tag tag-critical">CRITICAL</div>
+    </div>
+    <div class="anim-canvas" id="ddos-canvas">
+      <div class="ddos-container" id="ddos-inner">
+        <div class="server-box" id="ddos-server">
+          <div class="server-icon">🖥</div>
+          <div style="font-family:var(--mono);font-size:6px;color:var(--muted)">SERVER</div>
+          <div class="cpu-bar"><div class="cpu-fill" id="cpu-fill"></div></div>
+          <div style="font-family:var(--mono);font-size:6px;color:var(--muted)" id="server-status">ONLINE</div>
+        </div>
+        <div class="ddos-counter">
+          <div style="color:var(--muted);font-size:0.6rem">REQUESTS/SEC</div>
+          <div class="req-num" id="req-count">0</div>
+        </div>
+      </div>
+      <div class="scan-overlay"></div>
+    </div>
+    <div class="card-desc">Thousands of compromised devices (a botnet) simultaneously flood a target server with requests, exhausting its resources and making it unavailable to legitimate users.</div>
+    <div class="card-footer">
+      <div class="threat-level">RISK LEVEL: <span>CRITICAL</span></div>
+      <button class="launch-btn danger" onclick="launchDDoS()">SIMULATE</button>
+    </div>
+  </div>
+
+  <!-- 5. SQL / XSS -->
+  <div class="attack-card" id="card-sql">
+    <div class="card-header">
+      <div class="threat-icon">💉</div>
+      <div>
+        <div class="card-title">SQL Injection & XSS</div>
+        <div style="font-family:var(--mono);font-size:0.65rem;color:var(--muted)">Input exploit · Code injection</div>
+      </div>
+      <div class="card-tag tag-severe">SEVERE</div>
+    </div>
+    <div class="anim-canvas" id="sql-canvas">
+      <div class="sql-container" id="sql-inner">
+        <div class="terminal-window">
+          <div class="terminal-header">
+            <span style="color:var(--accent)">●</span> SQL INJECTION TERMINAL
+          </div>
+          <div class="terminal-body" id="sql-body">
+            <div class="sql-line"><span class="sql-prompt">INPUT&gt; </span><span class="sql-comment">username field</span></div>
+          </div>
+        </div>
+        <div class="db-table" id="db-table">
+          <div class="db-row header"><div class="db-cell">USER_ID</div><div class="db-cell">USERNAME</div><div class="db-cell">PASSWORD_HASH</div></div>
+          <div class="db-row"><div class="db-cell">001</div><div class="db-cell">admin</div><div class="db-cell">••••••••••</div></div>
+          <div class="db-row"><div class="db-cell">002</div><div class="db-cell">jsmith</div><div class="db-cell">••••••••••</div></div>
+          <div class="db-row"><div class="db-cell">003</div><div class="db-cell">root</div><div class="db-cell">••••••••••</div></div>
+        </div>
+        <div class="xss-popup" id="xss-popup">⚠ XSS EXECUTED: alert('hacked')</div>
+      </div>
+      <div class="scan-overlay"></div>
+    </div>
+    <div class="card-desc">Malicious SQL code injected into input fields manipulates database queries to extract sensitive data. XSS injects scripts into web pages viewed by other users, hijacking sessions.</div>
+    <div class="card-footer">
+      <div class="threat-level">RISK LEVEL: <span>SEVERE</span></div>
+      <button class="launch-btn danger" onclick="launchSQL()">SIMULATE</button>
+    </div>
+  </div>
+
+  <!-- 6. INSIDER THREAT -->
+  <div class="attack-card" id="card-insider">
+    <div class="card-header">
+      <div class="threat-icon">🕵</div>
+      <div>
+        <div class="card-title">Insider Threat</div>
+        <div style="font-family:var(--mono);font-size:0.65rem;color:var(--muted)">Rogue employee · Data theft</div>
+      </div>
+      <div class="card-tag tag-high">HIGH</div>
+    </div>
+    <div class="anim-canvas" id="insider-canvas">
+      <div class="insider-container" id="insider-inner">
+        <div class="badge-trusted" id="badge-trusted">● EMPLOYEE: AUTHORIZED</div>
+        <div class="badge-alert" id="badge-alert">⚠ ANOMALOUS DATA TRANSFER</div>
+      </div>
+      <div class="scan-overlay"></div>
+    </div>
+    <div class="card-desc">A trusted insider — employee, contractor, or partner — abuses their authorized access to steal data, sabotage systems, or leak sensitive information to external adversaries.</div>
+    <div class="card-footer">
+      <div class="threat-level">RISK LEVEL: <span>HIGH</span></div>
+      <button class="launch-btn danger" onclick="launchInsider()">SIMULATE</button>
+    </div>
+  </div>
+
+  <!-- 7. APT -->
+  <div class="attack-card" id="card-apt">
+    <div class="card-header">
+      <div class="threat-icon">🎯</div>
+      <div>
+        <div class="card-title">Advanced Persistent Threat</div>
+        <div style="font-family:var(--mono);font-size:0.65rem;color:var(--muted)">Long-term · Targeted · Stealthy</div>
+      </div>
+      <div class="card-tag tag-severe">SEVERE</div>
+    </div>
+    <div class="anim-canvas" id="apt-canvas">
+      <div class="apt-container" id="apt-inner">
+        <div class="timeline-track">
+          <div class="timeline-progress" id="apt-progress"></div>
+        </div>
+        <div class="apt-years">
+          <div style="font-size:0.6rem;color:var(--muted)">DWELL TIME</div>
+          <strong id="apt-days">0</strong> <span style="font-size:0.6rem">days</span>
+        </div>
+        <div class="apt-log" id="apt-log">
+          <div class="apt-log-entry" style="color:var(--muted)">// Waiting for simulation...</div>
+        </div>
+      </div>
+      <div class="scan-overlay"></div>
+    </div>
+    <div class="card-desc">State-sponsored or sophisticated threat actors gain initial access and remain undetected for months or years, systematically escalating privileges and exfiltrating data while evading detection.</div>
+    <div class="card-footer">
+      <div class="threat-level">RISK LEVEL: <span>SEVERE</span></div>
+      <button class="launch-btn danger" onclick="launchAPT()">SIMULATE</button>
+    </div>
+  </div>
+
+</div>
+
+<footer>HEXSHILED// FOR EDUCATIONAL PURPOSES ONLY · CYBERSECURITY AWARENESS TRAINING · SIMULATION ENVIRONMENT</footer>
+
+<script>
+// ==================== MALWARE ====================
+function launchMalware() {
+  const canvas = document.getElementById('malware-inner');
+  const overlay = document.getElementById('ransom-overlay');
+
+  canvas.innerHTML = '';
+  canvas.appendChild(overlay);
+  overlay.classList.remove('show');
+
+  const filePositions = [
+    {x:20,y:20,label:'sys.dll'},{x:80,y:15,label:'data.db'},{x:150,y:25,label:'user.doc'},
+    {x:220,y:18,label:'keys.txt'},{x:290,y:22,label:'cert.pem'},
+    {x:30,y:80,label:'img.png'},{x:100,y:75,label:'backup'},{x:175,y:80,label:'config'},
+    {x:240,y:78,label:'admin'},{x:295,y:82,label:'wallet'},
+    {x:20,y:140,label:'readme'},{x:90,y:145,label:'passwd'},{x:160,y:138,label:'root'},{x:235,y:142,label:'ssh_key'}
+  ];
+
+  const files = filePositions.map(p => {
+    const f = document.createElement('div');
+    f.className = 'file-node';
+    f.style.cssText = `left:${p.x}px;top:${p.y}px;position:absolute;`;
+    f.textContent = p.label;
+    canvas.appendChild(f);
+    return f;
+  });
+
+  const virusEl = document.createElement('div');
+  virusEl.className = 'virus-cell';
+  virusEl.style.cssText = 'left:140px;top:90px;';
+  canvas.appendChild(virusEl);
+
+  let phase = 0;
+  let vx = 2.5, vy = 1.8;
+  let vxPos = 140, vyPos = 90;
+  let infectedCount = 0;
+
+  const interval = setInterval(() => {
+    vxPos += vx; vyPos += vy;
+    if (vxPos > 310 || vxPos < 0) vx *= -1;
+    if (vyPos > 165 || vyPos < 0) vy *= -1;
+    virusEl.style.left = vxPos + 'px';
+    virusEl.style.top = vyPos + 'px';
+
+    files.forEach(f => {
+      const fx = parseInt(f.style.left) + 14;
+      const fy = parseInt(f.style.top) + 17;
+      const dist = Math.hypot(vxPos - fx, vyPos - fy);
+      if (dist < 28 && !f.classList.contains('infected')) {
+        f.classList.add('infected');
+        f.textContent = '🔒';
+        infectedCount++;
+        if (infectedCount >= files.length - 2) {
+          clearInterval(interval);
+          setTimeout(() => { overlay.classList.add('show'); }, 500);
+        }
+      }
+    });
+  }, 30);
+}
+
+// ==================== PHISHING ====================
+function launchPhishing() {
+  const url = document.getElementById('phish-url');
+  const typedUser = document.getElementById('typed-user');
+  const typedPass = document.getElementById('typed-pass');
+  const popup = document.getElementById('stolen-popup');
+  const submitBtn = document.getElementById('submit-btn');
+
+  url.classList.remove('danger-url');
+  typedUser.textContent = '';
+  typedPass.textContent = '';
+  popup.classList.remove('show');
+  submitBtn.style.background = '#1f6feb';
+
+  const username = 'john.smith@bank.com';
+  let i = 0;
+  const typeUser = setInterval(() => {
+    if (i < username.length) {
+      typedUser.textContent += username[i++];
+    } else {
+      clearInterval(typeUser);
+      setTimeout(() => {
+        let dots = 0;
+        const typePass = setInterval(() => {
+          if (dots < 12) {
+            typedPass.textContent += '●';
+            dots++;
+          } else {
+            clearInterval(typePass);
+            submitBtn.style.background = '#238636';
+            submitBtn.textContent = '✓ Signing in...';
+            setTimeout(() => {
+              url.classList.add('danger-url');
+              url.textContent = '⚠ SPOOFED SITE DETECTED';
+              popup.classList.add('show');
+              submitBtn.style.background = '#cc0000';
+              submitBtn.textContent = '💀 CREDENTIALS STOLEN';
+              // Animate floating data packets
+              for (let k = 0; k < 5; k++) {
+                setTimeout(() => spawnDataPacket(), k * 200);
+              }
+            }, 800);
+          }
+        }, 80);
+      }, 500);
+    }
+  }, 60);
+}
+
+function spawnDataPacket() {
+  const canvas = document.getElementById('phish-canvas');
+  const pkt = document.createElement('div');
+  pkt.className = 'data-packet';
+  pkt.textContent = '{ creds: "stolen" }';
+  pkt.style.cssText = `left:${80 + Math.random()*100}px;top:${60 + Math.random()*60}px;`;
+  canvas.appendChild(pkt);
+  let y = parseInt(pkt.style.top);
+  const iv = setInterval(() => {
+    y -= 1.5;
+    pkt.style.top = y + 'px';
+    pkt.style.opacity = Math.max(0, (y - 10) / 60);
+    if (y < 10) { clearInterval(iv); pkt.remove(); }
+  }, 30);
+}
+
+// ==================== MitM ====================
+function launchMitM() {
+  const container = document.getElementById('mitm-inner');
+  container.innerHTML = '';
+
+  // Create nodes
+  const alice = makeEndpoint('💻', 'CLIENT', 'left:14px;top:80px;');
+  const server = makeEndpoint('🖥', 'SERVER', 'right:14px;top:80px;');
+  const attacker = document.createElement('div');
+  attacker.className = 'attacker-node';
+  attacker.style.cssText = 'left:50%;top:50%;transform:translate(-50%,-50%);';
+  attacker.innerHTML = `<span style="font-size:18px">👺</span><span>ATTACKER</span>`;
+  container.appendChild(alice);
+  container.appendChild(server);
+  container.appendChild(attacker);
+
+  const ssl = document.createElement('div');
+  ssl.className = 'ssl-badge';
+  ssl.style.cssText = 'top:8px;left:50%;transform:translateX(-50%);';
+  ssl.textContent = '⚠ SSL STRIPPED';
+  ssl.style.opacity = '0';
+  ssl.style.transition = 'opacity 0.5s';
+  container.appendChild(ssl);
+
+  const label = document.createElement('div');
+  label.className = 'intercept-label';
+  label.style.cssText = 'left:50%;top:72px;transform:translateX(-50%);';
+  label.textContent = '🔍 INTERCEPTING & READING DATA';
+  container.appendChild(label);
+
+  // Animate packets along wires
+  let phase = 0;
+  const phases = [
+    {from:{x:64,y:100}, to:{x:160,y:100}, type:'legit', label:'Alice→Server'},
+    {from:{x:160,y:100}, to:{x:264,y:100}, type:'tampered', label:'Modified→Server'},
+    {from:{x:264,y:100}, to:{x:160,y:100}, type:'legit', label:'Server→Alice'},
+    {from:{x:160,y:100}, to:{x:64,y:100}, type:'tampered', label:'Tampered→Alice'},
+  ];
+
+  const runPhase = () => {
+    if (phase >= phases.length) { phase = 0; }
+    const p = phases[phase++];
+    spawnMitmPacket(container, p.from, p.to, p.type);
+    if (phase >= 2) { ssl.style.opacity = '1'; label.classList.add('show'); }
+    setTimeout(runPhase, 900);
+  };
+  setTimeout(runPhase, 400);
+}
+
+function makeEndpoint(icon, label, style) {
+  const el = document.createElement('div');
+  el.className = 'endpoint';
+  el.style.cssText = style + 'position:absolute;';
+  el.innerHTML = `<div class="ep-icon">${icon}</div><div>${label}</div>`;
+  return el;
+}
+
+function spawnMitmPacket(container, from, to, type) {
+  const pkt = document.createElement('div');
+  pkt.className = `signal-packet packet-${type}`;
+  pkt.style.cssText = `position:absolute;left:${from.x}px;top:${from.y}px;`;
+  pkt.textContent = type === 'tampered' ? '!' : '●';
+  container.appendChild(pkt);
+  const dx = to.x - from.x, dy = to.y - from.y;
+  const steps = 40;
+  let s = 0;
+  const iv = setInterval(() => {
+    s++;
+    pkt.style.left = (from.x + dx * s / steps) + 'px';
+    pkt.style.top = (from.y + dy * s / steps) + 'px';
+    if (s >= steps) { clearInterval(iv); pkt.remove(); }
+  }, 18);
+}
+
+// ==================== DDoS ====================
+let ddosInterval = null;
+let ddosRunning = false;
+
+function launchDDoS() {
+  if (ddosRunning) return;
+  ddosRunning = true;
+  const container = document.getElementById('ddos-inner');
+  const server = document.getElementById('ddos-server');
+  const cpuFill = document.getElementById('cpu-fill');
+  const reqCount = document.getElementById('req-count');
+  const statusEl = document.getElementById('server-status');
+
+  // Create bot nodes around the canvas
+  const botPositions = [
+    {x:8,y:8},{x:60,y:5},{x:120,y:8},{x:180,y:5},{x:230,y:8},{x:285,y:5},
+    {x:8,y:155},{x:60,y:162},{x:120,y:158},{x:180,y:162},{x:230,y:155},{x:285,y:162},
+    {x:5,y:60},{x:5,y:110},{x:290,y:60},{x:290,y:110}
+  ];
+
+  const bots = botPositions.map(p => {
+    const b = document.createElement('div');
+    b.className = 'bot-node';
+    b.style.cssText = `position:absolute;left:${p.x}px;top:${p.y}px;`;
+    b.textContent = '🤖';
+    container.appendChild(b);
+    return {el: b, pos: p};
+  });
+
+  let reqs = 0;
+  let cpu = 10;
+  const serverCenter = {x:150, y:100};
+
+  const spawnPacket = (bot) => {
+    const pkt = document.createElement('div');
+    pkt.className = 'ddos-packet';
+    pkt.style.cssText = `position:absolute;left:${bot.pos.x+12}px;top:${bot.pos.y+9}px;`;
+    container.appendChild(pkt);
+    const tx = serverCenter.x, ty = serverCenter.y;
+    const sx = bot.pos.x + 12, sy = bot.pos.y + 9;
+    const dx = tx - sx, dy = ty - sy;
+    const steps = 35;
+    let s = 0;
+    const iv = setInterval(() => {
+      s++;
+      pkt.style.left = (sx + dx*s/steps) + 'px';
+      pkt.style.top = (sy + dy*s/steps) + 'px';
+      if (s >= steps) { clearInterval(iv); pkt.remove(); }
+    }, 18);
+  };
+
+  let tick = 0;
+  ddosInterval = setInterval(() => {
+    tick++;
+    // Spawn packets from random bots
+    const count = Math.min(3 + Math.floor(tick / 3), 8);
+    for (let i = 0; i < count; i++) {
+      const bot = bots[Math.floor(Math.random() * bots.length)];
+      spawnPacket(bot);
+    }
+
+    reqs = Math.min(Math.floor(tick * 12), 98000);
+    reqCount.textContent = reqs.toLocaleString();
+    cpu = Math.min(10 + tick * 3, 100);
+    cpuFill.style.width = cpu + '%';
+
+    if (cpu > 70) { cpuFill.className = 'cpu-fill high'; server.className = 'server-box stressed'; }
+    if (cpu >= 100) {
+      cpuFill.className = 'cpu-fill max';
+      server.className = 'server-box down';
+      statusEl.style.color = '#ff0000';
+      statusEl.textContent = '💀 DOWN';
+      clearInterval(ddosInterval);
+      ddosRunning = false;
+    }
+  }, 200);
+}
+
+// ==================== SQL/XSS ====================
+function launchSQL() {
+  const body = document.getElementById('sql-body');
+  const xssPopup = document.getElementById('xss-popup');
+  const dbTable = document.getElementById('db-table');
+
+  body.innerHTML = '<div class="sql-line"><span class="sql-prompt">INPUT&gt; </span><span class="sql-comment">username field</span></div>';
+  xssPopup.classList.remove('show');
+
+  const lines = [
+    {delay:400, html:'<span class="sql-prompt">INPUT&gt; </span><span class="sql-inject">\' OR 1=1 --</span>'},
+    {delay:900, html:'<span class="sql-comment">// Injecting into: SELECT * FROM users WHERE user=\'</span><span class="sql-inject">...\' OR 1=1 --</span><span class="sql-comment">\'</span>'},
+    {delay:1400, html:'<span class="sql-comment">// Query logic bypassed. Condition always TRUE.</span>'},
+    {delay:1900, html:'<span class="sql-result">✓ QUERY EXECUTED — ALL ROWS RETURNED</span>'},
+    {delay:2400, html:'<span class="sql-error">⚠ DATABASE DUMP IN PROGRESS...</span>'},
+    {delay:2900, html:'<span class="sql-inject">&lt;script&gt;document.cookie&lt;/script&gt; // XSS payload</span>'},
+    {delay:3400, html:'<span class="sql-result">✓ SESSION TOKEN HIJACKED</span>'},
+  ];
+
+  lines.forEach(({delay, html}) => {
+    setTimeout(() => {
+      const line = document.createElement('div');
+      line.className = 'sql-line';
+      line.innerHTML = html;
+      body.appendChild(line);
+      body.scrollTop = body.scrollHeight;
+    }, delay);
+  });
+
+  setTimeout(() => {
+    const rows = dbTable.querySelectorAll('.db-row:not(.header)');
+    rows.forEach((r, i) => {
+      setTimeout(() => {
+        r.classList.add('exposed');
+        const cells = r.querySelectorAll('.db-cell');
+        if (cells[2]) cells[2].textContent = 'EXPOSED_' + ['5f4d3a2b','c8e9f1a0','ab3df45e'][i];
+      }, i * 300);
+    });
+  }, 2000);
+
+  setTimeout(() => { xssPopup.classList.add('show'); }, 3600);
+}
+
+// ==================== INSIDER ====================
+function launchInsider() {
+  const container = document.getElementById('insider-inner');
+  container.innerHTML = `
+    <div class="badge-trusted" id="badge-trusted">● EMPLOYEE: AUTHORIZED</div>
+    <div class="badge-alert" id="badge-alert" style="position:absolute;bottom:8px;right:8px;font-family:var(--mono);font-size:7px;padding:2px 6px;border-radius:3px;border:1px solid var(--danger);color:var(--danger);background:rgba(255,51,51,0.1);opacity:0;transition:opacity 0.3s">⚠ ANOMALOUS DATA TRANSFER</div>
+  `;
+
+  const nodes = [
+    {id:'hr',label:'HR DB',icon:'📁',x:20,y:20},
+    {id:'fin',label:'FINANCE',icon:'💰',x:120,y:20},
+    {id:'code',label:'SOURCE',icon:'📦',x:220,y:20},
+    {id:'email',label:'EMAIL',icon:'📧',x:20,y:130},
+    {id:'net',label:'NETWORK',icon:'🌐',x:120,y:130},
+    {id:'vpn',label:'VPN EXIT',icon:'🚪',x:220,y:130},
+  ];
+
+  nodes.forEach(n => {
+    const el = document.createElement('div');
+    el.className = 'net-node';
+    el.id = 'node-' + n.id;
+    el.style.cssText = `position:absolute;left:${n.x}px;top:${n.y}px;`;
+    el.innerHTML = `<span style="font-size:14px">${n.icon}</span><span>${n.label}</span>`;
+    container.appendChild(el);
+  });
+
+  const insider = document.createElement('div');
+  insider.className = 'insider-figure';
+  insider.style.cssText = 'left:120px;top:80px;position:absolute;';
+  insider.textContent = '🧑‍💼';
+  container.appendChild(insider);
+
+  const steps = [
+    {node:'hr', x:20, y:20, delay:500},
+    {node:'fin', x:120, y:20, delay:1500},
+    {node:'code', x:220, y:20, delay:2500},
+    {node:'email', x:20, y:130, delay:3500},
+    {node:'vpn', x:220, y:130, delay:4500},
+  ];
+
+  steps.forEach(({node, x, y, delay}) => {
+    setTimeout(() => {
+      insider.style.left = (x + 5) + 'px';
+      insider.style.top = (y - 5) + 'px';
+      const el = document.getElementById('node-' + node);
+      if (el) el.classList.add('access');
+      if (delay > 3000) {
+        el.classList.add('breach');
+        insider.classList.add('rogue');
+        insider.textContent = '🥷';
+        document.getElementById('badge-alert').style.opacity = '1';
+        spawnExfil(container, x + 18, y + 15);
+      }
+    }, delay);
+  });
+}
+
+function spawnExfil(container, x, y) {
+  for (let i = 0; i < 4; i++) {
+    setTimeout(() => {
+      const pkt = document.createElement('div');
+      pkt.className = 'data-exfil';
+      pkt.textContent = ['{ "salary": "$120k" }','[SSH_KEYS]','{ users: 8421 }','<CLASSIFIED>'][i];
+      pkt.style.cssText = `position:absolute;left:${x}px;top:${y}px;`;
+      container.appendChild(pkt);
+      let yy = y;
+      const iv = setInterval(() => {
+        yy -= 1.5;
+        pkt.style.top = yy + 'px';
+        pkt.style.opacity = Math.max(0, (yy - 10) / 60);
+        if (yy < 10) { clearInterval(iv); pkt.remove(); }
+      }, 30);
+    }, i * 400);
+  }
+}
+
+// ==================== APT ====================
+let aptRunning = false;
+function launchAPT() {
+  if (aptRunning) return;
+  aptRunning = true;
+
+  const container = document.getElementById('apt-inner');
+  const progressEl = document.getElementById('apt-progress');
+  const daysEl = document.getElementById('apt-days');
+  const log = document.getElementById('apt-log');
+
+  log.innerHTML = '';
+
+  const phases = [
+    {label:'Initial\nRecon', x:'14%'},
+    {label:'Spear\nPhish', x:'28%'},
+    {label:'Foothold\nGained', x:'42%'},
+    {label:'Privilege\nEscalate', x:'57%'},
+    {label:'Lateral\nMove', x:'71%'},
+    {label:'Data\nStage', x:'85%'},
+    {label:'Exfiltrate', x:'100%'},
+  ];
+
+  phases.forEach((p, i) => {
+    const ph = document.createElement('div');
+    ph.className = 'apt-phase';
+    ph.id = `phase-${i}`;
+    ph.style.cssText = `position:absolute;left:${p.label === 'Exfiltrate' ? 'calc(100% - 16px)' : p.x};top:50%;transform:translate(-50%,-50%);`;
+    ph.innerHTML = `
+      <div class="phase-dot" id="dot-${i}"></div>
+      <div class="phase-label" id="plabel-${i}" style="position:absolute;top:${i%2===0?'-38px':'18px'};">${p.label.replace('\n','<br>')}</div>
+    `;
+    container.insertBefore(ph, document.querySelector('#apt-inner .apt-log'));
+  });
+
+  const logMessages = [
+    'Passive OSINT scan — LinkedIn, Whois, shodan.io',
+    'Targeted phishing email delivered to CFO',
+    'Malicious macro executed — backdoor installed',
+    'Mimikatz deployed — domain admin hash captured',
+    'Pivoting to internal HR server (192.168.1.42)',
+    'Staging 8.4 GB financial records to /tmp/.hidden',
+    'Exfiltrating via encrypted DNS tunnel to C2',
+  ];
+
+  let currentPhase = 0;
+  let days = 0;
+  const dayInterval = setInterval(() => { days++; daysEl.textContent = days; }, 50);
+
+  const runNextPhase = () => {
+    if (currentPhase >= phases.length) {
+      clearInterval(dayInterval);
+      aptRunning = false;
+      return;
+    }
+
+    const dot = document.getElementById(`dot-${currentPhase}`);
+    const plabel = document.getElementById(`plabel-${currentPhase}`);
+    dot.className = 'phase-dot active';
+    if (plabel) plabel.className = 'phase-label active';
+
+    const entry = document.createElement('div');
+    entry.className = 'apt-log-entry new';
+    entry.textContent = `[Day ${days}] ${logMessages[currentPhase]}`;
+    log.insertBefore(entry, log.firstChild);
+    if (log.children.length > 5) log.removeChild(log.lastChild);
+
+    progressEl.style.width = phases[currentPhase].x;
+
+    setTimeout(() => {
+      dot.className = 'phase-dot done';
+      if (plabel) plabel.className = 'phase-label';
+      currentPhase++;
+      setTimeout(runNextPhase, 500);
+    }, 900);
+  };
+
+  setTimeout(runNextPhase, 300);
+}
+
+// Auto-run all animations once on load
+window.addEventListener('load', () => {
+  setTimeout(launchMalware, 300);
+  setTimeout(launchPhishing, 500);
+  setTimeout(launchMitM, 300);
+  setTimeout(launchDDoS, 300);
+  setTimeout(launchSQL, 400);
+  setTimeout(launchInsider, 400);
+  setTimeout(launchAPT, 500);
+});
+</script>
+</body>
+</html>
